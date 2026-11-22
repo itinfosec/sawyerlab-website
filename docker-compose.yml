@@ -1,0 +1,21 @@
+services:
+  sawyerlab-web:
+    build:
+      context: .
+      args:
+        VITE_GITHUB_USERNAME: ${VITE_GITHUB_USERNAME:-}
+        VITE_STATUS_URL: ${VITE_STATUS_URL:-}
+    container_name: sawyerlab-web
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./secrets/.htpasswd:/etc/nginx/.htpasswd:ro
+    environment:
+      PRIVATE_REALM: ${PRIVATE_REALM:-SawyerLab Private}
+    networks:
+      - sawyerlab
+
+networks:
+  sawyerlab:
+    name: sawyerlab
