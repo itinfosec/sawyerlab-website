@@ -1,7 +1,11 @@
-node_modules
-dist
 .env
-secrets/.htpasswd
+node_modules/
+dist/
 *.log
 *.zip
 .DS_Store
+wp-content/uploads/
+wp-content/cache/
+wp-content/upgrade/
+wp-content/backup*/
+*.sql

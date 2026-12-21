@@ -1,18 +1,12 @@
-FROM node:22-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY . .
-ARG VITE_GITHUB_USERNAME=""
-ARG VITE_STATUS_URL=""
-ENV VITE_GITHUB_USERNAME=$VITE_GITHUB_USERNAME
-ENV VITE_STATUS_URL=$VITE_STATUS_URL
-RUN npm run build
+FROM wordpress:6.8.3-php8.3-apache
 
-FROM nginx:1.27-alpine
-RUN apk add --no-cache gettext
-COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /app/dist /usr/share/nginx/html
-COPY private /usr/share/nginx/private
-EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+RUN a2enmod headers expires rewrite
+
+COPY docker/apache-security.conf /etc/apache2/conf-available/sawyerlab-security.conf
+RUN a2enconf sawyerlab-security
+
+COPY wp-content/themes/sawyerlab /usr/src/wordpress/wp-content/themes/sawyerlab
+COPY wp-content/mu-plugins /usr/src/wordpress/wp-content/mu-plugins
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
+  CMD curl -fsS http://127.0.0.1/wp-json/ >/dev/null || exit 1

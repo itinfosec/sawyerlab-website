@@ -1,85 +1,105 @@
-# SawyerLab website
+# SawyerLab WordPress website
 
-A deployable React/Vite website for **sawyerlab.co.uk**, with a cyber-inspired responsive design, light/dark themes, subtle motion, project and blog placeholders, optional GitHub/status links, and a genuinely server-protected private portal.
+A self-hosted WordPress site for **sawyerlab.co.uk**, packaged with Docker Compose and a custom cyber-green SawyerLab theme.
 
-## What is included
+## Architecture
 
-- Public pages: Home, About, Services, Projects, Blog and Contact
-- Original SawyerLab wordmark and circuit-style `S` mark (SVG favicon included)
-- Responsive navigation and layouts, accessible reduced-motion support
-- Persistent dark/light theme
-- Optional GitHub and external status-page integration
-- A private area at `/private/` protected by Nginx Basic Authentication
-- Multi-stage Docker image, health check and Docker Compose configuration
-- Sensible security headers and long-lived immutable asset caching
+- **WordPress + Apache/PHP 8.3** serves the site and admin dashboard.
+- **MariaDB 11.4** stores content and settings on a private Docker network.
+- **Custom SawyerLab theme** lives in Git and retains the responsive cyber design.
+- **Must-use security plugin** protects `/private/` across HTML, REST, search, and sitemaps.
+- **WP-CLI setup profile** performs first installation and creates starter pages/projects.
+- **Named volumes** persist WordPress, uploads, and database data.
 
-All project descriptions, posts and private dashboard cards are clearly marked starter content. The email address is a placeholder until you confirm it exists.
+The repository contains no production passwords or database data. Secrets belong in an untracked `.env` file.
 
-## Quick start with Docker
+## Requirements
 
-Requirements: Docker Engine with Docker Compose.
+- Docker Engine and Docker Compose v2
+- Git
+- A server with a stable LAN address
+- Nginx Proxy Manager or another HTTPS reverse proxy for public deployment
 
-1. Copy the environment template:
+## 1. Clone and configure
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-2. Create the private portal password file (PowerShell):
-
-   ```powershell
-   .\scripts\create-password.ps1 -Username admin
-   ```
-
-   The password is requested without displaying it. The generated `secrets/.htpasswd` is ignored by Git and mounted read-only into the container.
-
-   On Linux/macOS, the equivalent is:
-
-   ```sh
-   mkdir -p secrets
-   docker run --rm -it --entrypoint htpasswd httpd:2.4-alpine -nB admin > secrets/.htpasswd
-   ```
-
-3. Optionally edit `.env`:
-
-   ```dotenv
-   VITE_GITHUB_USERNAME=your-github-name
-   VITE_STATUS_URL=https://status.sawyerlab.co.uk
-   PRIVATE_REALM=SawyerLab Private
-   ```
-
-   `VITE_*` values are compiled into the public browser bundle. Never put secrets or API tokens in them. Leaving them blank produces honest “unconfigured” states in the interface.
-
-4. Build and start:
-
-   ```powershell
-   docker compose up -d --build
-   ```
-
-5. Open [http://localhost:8080](http://localhost:8080). The private portal is at [http://localhost:8080/private/](http://localhost:8080/private/).
-
-To stop it, run `docker compose down`. Rebuild after changing public integration values or site content.
-
-## Local development
-
-```powershell
-npm install
-npm run dev
+```bash
+git clone https://github.com/itinfosec/sawyerlab-website.git
+cd sawyerlab-website
+cp .env.example .env
 ```
 
-Vite's development server previews the public React app only. Test authentication and the private area through Docker, because Nginx—not React—enforces that boundary.
+Generate different long random values for the database user, MariaDB root user, and WordPress administrator. On Linux, one option is `openssl rand -base64 36`.
 
-## Why the private area is actually private
+Edit `.env` and replace every `CHANGE_ME` value:
 
-The private HTML is copied to `/usr/share/nginx/private`, outside the public React document root. Nginx's `/private/` location checks `secrets/.htpasswd` before serving any file from there. React contains only a link to the portal; it does not contain, fetch or hide the private content.
+```dotenv
+WORDPRESS_DB_NAME=sawyerlab
+WORDPRESS_DB_USER=sawyerlab
+WORDPRESS_DB_PASSWORD=a-long-random-database-password
+MARIADB_ROOT_PASSWORD=a-different-long-random-root-password
+WORDPRESS_TABLE_PREFIX=sl_
+WORDPRESS_PORT=8080
+WORDPRESS_DEBUG=0
 
-Basic Authentication must only be used over HTTPS in production. For stronger identity controls, place an identity-aware proxy such as Authentik, Authelia, Cloudflare Access or Tailscale in front of `/private/`. Never expose sensitive internal dashboards directly to the internet.
+WP_URL=https://sawyerlab.co.uk
+WP_TITLE=SawyerLab
+WP_ADMIN_USER=your-non-obvious-admin-name
+WP_ADMIN_PASSWORD=a-long-unique-admin-password
+WP_ADMIN_EMAIL=you@example.com
 
-## Nginx Proxy Manager deployment
+SAWYERLAB_GITHUB_USERNAME=itinfosec
+SAWYERLAB_STATUS_URL=
+```
 
-### Option A: NPM on the same Docker host (recommended)
+Important:
 
-Attach the existing Nginx Proxy Manager service to the `sawyerlab` network. In NPM's Compose file:
+- `WP_URL` must be the final visitor address. Use `http://localhost:8080` only for local-only installation.
+- Never reuse the database root, database user, or administrator passwords.
+- Never commit `.env`; Git already ignores it.
+- GitHub username and status URL are public theme settings, not secrets.
+
+## 2. Start WordPress
+
+```bash
+docker compose up -d --build db wordpress
+docker compose ps
+```
+
+Wait until `sawyerlab-wordpress` is healthy, then run the one-time setup:
+
+```bash
+docker compose --profile setup run --rm wpcli
+```
+
+The setup is safe to run again. It activates the theme, configures clean permalinks, creates the core pages, selects the homepage/blog page, creates starter Projects, and applies basic settings.
+
+Open:
+
+- Website: `http://SERVER-LAN-IP:8080`
+- Admin: `http://SERVER-LAN-IP:8080/wp-admin/`
+- Private portal: `http://SERVER-LAN-IP:8080/private/`
+
+If `WP_URL` uses HTTPS before the proxy is configured, use the domain after completing the proxy steps.
+
+## 3. Configure content
+
+Sign in to `/wp-admin/` and edit:
+
+- **Pages** for About, Contact, Services, and Private content
+- **Posts** for the public field-notes blog
+- **Projects** for homelab projects
+- **Settings → General** for the site title and administrator email
+- **Appearance → Menus** to replace the built-in navigation fallback if desired
+
+The homepage and Services layouts are theme templates. Projects and blog content populate dynamically from WordPress.
+
+The theme source is in `wp-content/themes/sawyerlab/`. Dashboard theme-file editing is deliberately disabled; edit the Git-tracked theme and deploy through Git.
+
+## 4. Nginx Proxy Manager
+
+### NPM on the same Docker host
+
+The stack creates a network named `sawyerlab`. Attach the Nginx Proxy Manager application container to it:
 
 ```yaml
 services:
@@ -93,53 +113,113 @@ networks:
     external: true
 ```
 
-Then recreate NPM and add a Proxy Host:
+Recreate NPM, then add a Proxy Host:
 
-- Domain Names: `sawyerlab.co.uk` and optionally `www.sawyerlab.co.uk`
+- Domain Names: `sawyerlab.co.uk`, `www.sawyerlab.co.uk`
 - Scheme: `http`
-- Forward Hostname / IP: `sawyerlab-web`
-- Forward Port: `8080`
-- Websockets Support: optional; not required by this site
-- Block Common Exploits: on
-- SSL: request a Let's Encrypt certificate, enable Force SSL and HTTP/2
+- Forward Hostname: `sawyerlab-wordpress`
+- Forward Port: `80`
+- Block Common Exploits: enabled
+- Websocket Support: optional
+- SSL: request a Let's Encrypt certificate
+- Force SSL: enabled
+- HTTP/2 Support: enabled
 
-The public DNS `A`/`AAAA` records must point to your public IP, and ports 80/443 must reach Nginx Proxy Manager. Do not forward port 8080 from your router.
+WordPress understands NPM's `X-Forwarded-Proto` header, preventing HTTPS redirect loops.
 
-### Option B: NPM on another host
+### NPM on another host
 
-Forward to the Docker host's private LAN address on port `8080` (for example `192.168.1.20:8080`). Restrict that port with the host firewall so it is reachable only from the NPM host or trusted LAN.
+Forward NPM to the WordPress server's private LAN address on port `8080`. Restrict port 8080 so only NPM or trusted LAN clients can reach it. Never forward port 8080 directly from the internet.
 
-### Private portal access
+## 5. DNS and router
 
-The bundled Nginx authentication works behind NPM without extra configuration. You may also create an NPM Access List, but treat that as an additional layer rather than a replacement unless you deliberately remove the bundled private files and authentication configuration.
+Create DNS records pointing to the public address used by NPM:
 
-## GitHub integration options
+```text
+A     @       YOUR_PUBLIC_IPV4
+A     www     YOUR_PUBLIC_IPV4
+```
 
-The default integration is deliberately token-free: setting `VITE_GITHUB_USERNAME` links visitors to a public GitHub profile. Add repository URLs in `src/data.js` when the projects exist.
+Forward TCP ports 80 and 443 to the NPM host. If your ISP uses CGNAT, use a secure tunnel or VPS ingress instead of direct port forwarding.
 
-If you later want live repository data, do not embed a GitHub token in React. Fetch GitHub from a small server-side API, cache the response, and expose only the public fields needed by the page. GitHub's unauthenticated API can also be used for low-traffic public data but is rate-limited.
+## Private portal security
 
-## Status and uptime
+`/private/` invokes WordPress authentication before rendering. Unauthenticated visitors are redirected to the login screen and returned after login.
 
-Set `VITE_STATUS_URL` to a public Uptime Kuma status page (or another public status service). The homepage will then link to it and label availability as live. When it is blank, the page explicitly says that status is not configured instead of inventing uptime.
+The must-use plugin also:
 
-For Uptime Kuma, create a public status page, add monitors for the public URL and any safe-to-disclose services, then use a separate hostname such as `status.sawyerlab.co.uk`. Avoid publishing internal hostnames, private IP addresses or administrative endpoints.
+- blocks unauthenticated REST API access to the private page;
+- excludes it from public REST collections, search, archives, and XML sitemaps;
+- sends no-cache and `noindex` directives;
+- remains active independently of ordinary plugins.
 
-## Content to customise before launch
+Only store content there that every WordPress user account may see. For per-user roles or highly sensitive administration, add Authentik, Authelia, Tailscale, or Cloudflare Access.
 
-1. Replace `hello@sawyerlab.co.uk` if the mailbox is not active.
-2. Edit project names, descriptions and repository URLs in `src/data.js`.
-3. Replace “Coming soon” blog cards or connect a content source.
-4. Replace the private dashboard placeholders in `private/index.html`.
-5. Set GitHub/status values in `.env` and rebuild.
-6. Confirm DNS, HTTPS, backups and monitoring before public launch.
+## Status integration
 
-## Useful commands
+Set `SAWYERLAB_STATUS_URL` to a public Uptime Kuma or equivalent status page:
 
-```powershell
-npm run build
-npm run lint
-docker compose config
-docker compose logs -f sawyerlab-web
+```dotenv
+SAWYERLAB_STATUS_URL=https://status.sawyerlab.co.uk
+```
+
+Restart after changing environment values:
+
+```bash
+docker compose up -d --force-recreate wordpress
+```
+
+Do not publish private IP addresses, internal hostnames, or administrative endpoints.
+
+## Updates
+
+```bash
+git pull --ff-only
+docker compose up -d --build
+```
+
+Inspect status and logs:
+
+```bash
 docker compose ps
+docker compose logs -f wordpress
+docker compose logs -f db
+```
+
+WordPress minor core updates are enabled. Review major WordPress, theme, and plugin updates after taking a backup.
+
+## Backups
+
+GitHub backs up theme and deployment configuration—not the content database, uploads, or `.env`.
+
+Database backup (run after loading `.env` into your shell or substitute the values explicitly):
+
+```bash
+docker compose exec -T db mariadb-dump \
+  -u root -p"$MARIADB_ROOT_PASSWORD" \
+  "$WORDPRESS_DB_NAME" > sawyerlab-backup.sql
+```
+
+For automated backups, use a dedicated backup container or scheduled host task and send encrypted copies off-host. Also back up the `wordpress_data` volume and `.env` securely. Test restoration periodically.
+
+## Resetting a test installation
+
+This command erases the database, uploads, and all named-volume data:
+
+```bash
+docker compose down -v
+```
+
+Do not run it on production unless intentional and verified backups exist.
+
+## Repository layout
+
+```text
+Dockerfile
+docker-compose.yml
+docker/apache-security.conf
+scripts/wp-install.sh
+wp-content/
+  mu-plugins/sawyerlab-security.php
+  themes/sawyerlab/
 ```

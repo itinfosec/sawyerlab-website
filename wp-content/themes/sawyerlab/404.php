@@ -1,0 +1,1 @@
+<?php get_header(); ?><section class="page-head shell"><span class="eyebrow">Error / 404</span><h1>Signal lost.</h1><p>That route does not exist in this part of the lab.</p><a class="button primary" href="<?php echo esc_url(home_url('/')); ?>">Return home</a></section><?php get_footer(); ?>

@@ -1,21 +1,84 @@
 services:
-  sawyerlab-web:
-    build:
-      context: .
-      args:
-        VITE_GITHUB_USERNAME: ${VITE_GITHUB_USERNAME:-}
-        VITE_STATUS_URL: ${VITE_STATUS_URL:-}
-    container_name: sawyerlab-web
+  db:
+    image: mariadb:11.4
+    container_name: sawyerlab-db
     restart: unless-stopped
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./secrets/.htpasswd:/etc/nginx/.htpasswd:ro
     environment:
-      PRIVATE_REALM: ${PRIVATE_REALM:-SawyerLab Private}
-    networks:
-      - sawyerlab
+      MARIADB_DATABASE: ${WORDPRESS_DB_NAME:-sawyerlab}
+      MARIADB_USER: ${WORDPRESS_DB_USER:-sawyerlab}
+      MARIADB_PASSWORD: ${WORDPRESS_DB_PASSWORD:?Set WORDPRESS_DB_PASSWORD in .env}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in .env}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+
+  wordpress:
+    build: .
+    container_name: sawyerlab-wordpress
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME:-sawyerlab}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER:-sawyerlab}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD:?Set WORDPRESS_DB_PASSWORD in .env}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX:-sl_}
+      WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-0}
+      SAWYERLAB_GITHUB_USERNAME: ${SAWYERLAB_GITHUB_USERNAME:-itinfosec}
+      SAWYERLAB_STATUS_URL: ${SAWYERLAB_STATUS_URL:-}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('DISALLOW_FILE_EDIT', true);
+        define('WP_AUTO_UPDATE_CORE', 'minor');
+        if (isset($$_SERVER['HTTP_X_FORWARDED_PROTO']) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+          $$_SERVER['HTTPS'] = 'on';
+        }
+    ports:
+      - "${WORDPRESS_PORT:-8080}:80"
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./wp-content/themes/sawyerlab:/var/www/html/wp-content/themes/sawyerlab:ro
+      - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+    networks: [backend, proxy]
+
+  wpcli:
+    image: wordpress:cli-php8.3
+    profiles: [setup]
+    depends_on:
+      wordpress:
+        condition: service_healthy
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME:-sawyerlab}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER:-sawyerlab}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD:?Set WORDPRESS_DB_PASSWORD in .env}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX:-sl_}
+      WP_URL: ${WP_URL:-http://localhost:8080}
+      WP_TITLE: ${WP_TITLE:-SawyerLab}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-admin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:?Set WP_ADMIN_PASSWORD in .env}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:?Set WP_ADMIN_EMAIL in .env}
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./wp-content/themes/sawyerlab:/var/www/html/wp-content/themes/sawyerlab:ro
+      - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./scripts/wp-install.sh:/opt/sawyerlab/wp-install.sh:ro
+    networks: [backend]
+    entrypoint: ["/bin/sh", "/opt/sawyerlab/wp-install.sh"]
+
+volumes:
+  db_data:
+  wordpress_data:
 
 networks:
-  sawyerlab:
+  backend:
+    internal: true
+  proxy:
     name: sawyerlab

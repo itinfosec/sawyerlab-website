@@ -1,8 +1,5 @@
-node_modules
-dist
 .git
 .env
-secrets
 README.md
-Dockerfile
-docker-compose*.yml
+wp-content/uploads
+*.sql
