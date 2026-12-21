@@ -38,6 +38,15 @@ function sawyerlab_login_branding(): void {
 add_action('login_enqueue_scripts', 'sawyerlab_login_branding');
 add_filter('login_headerurl', fn() => home_url('/'));
 add_filter('login_headertext', fn() => 'SawyerLab');
+add_filter('login_title', fn() => 'Sign in — SawyerLab');
+add_filter('admin_footer_text', fn() => 'SawyerLab');
+add_filter('update_footer', '__return_empty_string', 99);
+add_action('admin_bar_menu', function ($admin_bar): void {
+    $admin_bar->remove_node('wp-logo');
+}, 999);
+add_action('wp_dashboard_setup', function (): void {
+    remove_meta_box('dashboard_primary', 'dashboard', 'side');
+});
 
 function sawyerlab_projects(): void {
     register_post_type('project', [
