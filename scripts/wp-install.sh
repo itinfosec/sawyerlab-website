@@ -31,8 +31,14 @@ home_id="$(create_page 'Home' 'home' '')"
 create_page 'About' 'about' '<p>SawyerLab is a personal homelab: part workshop, part test bench, and part living documentation.</p>' >/dev/null
 create_page 'Services' 'services' '' >/dev/null
 blog_id="$(create_page 'Blog' 'blog' '')"
-create_page 'Contact' 'contact' '<p>Use the site editor to add your preferred contact details or form block here.</p>' >/dev/null
+contact_id="$(create_page 'Contact' 'contact' '<p>Use the site editor to add your preferred contact details or form block here.</p>')"
 create_page 'Private' 'private' '<p>Add private documentation, links, or operational notes here. This content is only rendered for authenticated users.</p>' >/dev/null
+
+# Migrate the original starter copy without overwriting user-edited contact content.
+contact_content="$(wp post get "$contact_id" --field=post_content)"
+if [ "$contact_content" = '<p>Use the WordPress editor to add your preferred contact details or form block here.</p>' ]; then
+  wp post update "$contact_id" --post_content='<p>Use the site editor to add your preferred contact details or form block here.</p>' >/dev/null
+fi
 
 wp option update show_on_front page
 wp option update page_on_front "$home_id"
