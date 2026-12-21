@@ -2,11 +2,11 @@
 set -eu
 
 cd /var/www/html
-echo "Waiting for WordPress files and database..."
+echo "Waiting for site files and database..."
 attempt=0
 until wp core version >/dev/null 2>&1; do
   attempt=$((attempt + 1))
-  [ "$attempt" -lt 60 ] || { echo "WordPress files were not ready in time."; exit 1; }
+  [ "$attempt" -lt 60 ] || { echo "Site files were not ready in time."; exit 1; }
   sleep 2
 done
 
@@ -31,7 +31,7 @@ home_id="$(create_page 'Home' 'home' '')"
 create_page 'About' 'about' '<p>SawyerLab is a personal homelab: part workshop, part test bench, and part living documentation.</p>' >/dev/null
 create_page 'Services' 'services' '' >/dev/null
 blog_id="$(create_page 'Blog' 'blog' '')"
-create_page 'Contact' 'contact' '<p>Use the WordPress editor to add your preferred contact details or form block here.</p>' >/dev/null
+create_page 'Contact' 'contact' '<p>Use the site editor to add your preferred contact details or form block here.</p>' >/dev/null
 create_page 'Private' 'private' '<p>Add private documentation, links, or operational notes here. This content is only rendered for authenticated users.</p>' >/dev/null
 
 wp option update show_on_front page
@@ -49,4 +49,4 @@ if [ -z "$(wp post list --post_type=project --field=ID --format=ids)" ]; then
 fi
 
 wp rewrite flush --hard
-echo "SawyerLab WordPress setup complete: $WP_URL"
+echo "SawyerLab setup complete: $WP_URL"

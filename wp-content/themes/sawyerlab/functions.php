@@ -18,6 +18,27 @@ function sawyerlab_assets(): void {
 }
 add_action('wp_enqueue_scripts', 'sawyerlab_assets');
 
+function sawyerlab_brand_icon(): void {
+    $icon = esc_url(get_template_directory_uri() . '/assets/favicon.svg');
+    echo '<link rel="icon" href="' . $icon . '" type="image/svg+xml">' . "\n";
+    echo '<link rel="shortcut icon" href="' . $icon . '">' . "\n";
+}
+remove_action('wp_head', 'wp_site_icon', 99);
+add_action('wp_head', 'sawyerlab_brand_icon', 1);
+add_action('admin_head', 'sawyerlab_brand_icon', 1);
+add_action('login_head', 'sawyerlab_brand_icon', 1);
+
+remove_action('wp_head', 'wp_generator');
+add_filter('the_generator', '__return_empty_string');
+
+function sawyerlab_login_branding(): void {
+    $icon = esc_url(get_template_directory_uri() . '/assets/favicon.svg');
+    echo '<style>body.login{background:#07110d}body.login #login h1 a{background-image:url(' . $icon . ');background-size:84px;width:84px;height:84px}body.login #loginform{border:1px solid #23372c;box-shadow:none}body.login a{color:#087c3d}</style>';
+}
+add_action('login_enqueue_scripts', 'sawyerlab_login_branding');
+add_filter('login_headerurl', fn() => home_url('/'));
+add_filter('login_headertext', fn() => 'SawyerLab');
+
 function sawyerlab_projects(): void {
     register_post_type('project', [
         'labels' => ['name' => __('Projects', 'sawyerlab'), 'singular_name' => __('Project', 'sawyerlab')],

@@ -36,7 +36,7 @@ UPTIME     <strong><?php echo $status_url ? 'see live status' : 'not configured'
   <?php $projects = new WP_Query(['post_type'=>'project','posts_per_page'=>2]); if ($projects->have_posts()) : while ($projects->have_posts()) : $projects->the_post(); ?>
     <article class="project"><div class="project-meta"><span class="project-status">active</span><span><?php echo esc_html(get_the_date('Y')); ?></span></div><h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3><p><?php echo esc_html(get_the_excerpt()); ?></p></article>
   <?php endwhile; wp_reset_postdata(); else : ?>
-    <article class="project"><div class="project-meta"><span class="project-status">starter</span></div><h3>Your first project</h3><p>Add Projects in the WordPress dashboard and they will appear here automatically.</p></article>
+    <article class="project"><div class="project-meta"><span class="project-status">starter</span></div><h3>Your first project</h3><p>Add Projects in the site dashboard and they will appear here automatically.</p></article>
   <?php endif; ?>
   </div></div>
 </section>
